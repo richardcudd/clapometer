@@ -1,0 +1,213 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Clap o' meter</title>
+<style>
+:root{
+  --navy:#032D60; --blue:#0176D3; --sky:#1B96FF; --ice:#EAF5FE; --bg:#F3F3F3; --card:#fff;
+  --line:#DDDBDA; --fg:#181818; --dim:#5C5C5C; --off:#E3EEF9;
+  --green:#2E844A; --amber:#FE9339; --red:#BA0517;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--fg);font-family:"Salesforce Sans","Helvetica Neue",Arial,sans-serif;min-height:100%}
+header{background:linear-gradient(135deg,var(--navy),var(--blue));color:#fff;padding:28px 16px 64px;text-align:center}
+header h1{margin:0;font-size:clamp(30px,6vw,52px);font-weight:700;letter-spacing:-.01em}
+header p{margin:8px 0 0;opacity:.85;font-size:15px}
+main{max-width:940px;margin:-44px auto 40px;padding:0 16px;display:flex;flex-direction:column;gap:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;box-shadow:0 2px 6px rgba(0,0,0,.08)}
+.label{font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--dim)}
+
+/* timer */
+.timer{display:flex;align-items:center;gap:24px;flex-wrap:wrap}
+.tnum{font-size:clamp(88px,22vw,180px);font-weight:700;line-height:.9;color:var(--blue);font-variant-numeric:tabular-nums;min-width:2.9ch}
+.tright{flex:1;min-width:220px;display:flex;flex-direction:column;gap:10px}
+.tmsg{font-size:clamp(20px,3.5vw,30px);font-weight:700;color:var(--navy)}
+.bar{height:22px;background:var(--off);border-radius:11px;overflow:hidden}
+.bar i{display:block;height:100%;width:100%;background:var(--sky);border-radius:11px;transform-origin:left}
+.timer.live .tnum{color:var(--red)}
+.timer.live .bar i{background:var(--red)}
+
+.stage{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,300px);gap:16px}
+@media(max-width:700px){.stage{grid-template-columns:1fr}}
+.meter{display:flex;gap:14px;min-height:400px}
+.leds{flex:1;display:flex;flex-direction:column-reverse;gap:4px}
+.led{flex:1;border-radius:4px;background:var(--off)}
+.led.on.g{background:var(--sky)} .led.on.a{background:var(--amber)} .led.on.r{background:var(--red)}
+.led.peak{background:var(--navy)}
+.scale{display:flex;flex-direction:column-reverse;justify-content:space-between;font-size:11px;color:var(--dim);font-variant-numeric:tabular-nums}
+.side{display:flex;flex-direction:column;gap:16px;min-width:0}
+.big{font-size:60px;font-weight:700;line-height:1;margin-top:4px;color:var(--navy);font-variant-numeric:tabular-nums}
+.verdict{font-size:17px;margin-top:6px;color:var(--dim);min-height:1.4em}
+.row{display:flex;gap:10px;flex-wrap:wrap}
+button,input{font:inherit;color:inherit}
+button{background:var(--blue);color:#fff;border:0;border-radius:999px;padding:11px 20px;font-weight:700;cursor:pointer}
+button:hover:not(:disabled){background:#014486}
+button.ghost{background:#fff;color:var(--blue);border:1px solid var(--blue)}
+button.ghost:hover:not(:disabled){background:var(--ice)}
+button:disabled{opacity:.5;cursor:default}
+button:focus-visible,input:focus-visible{outline:3px solid var(--sky);outline-offset:2px}
+input{background:#fff;border:1px solid #747474;border-radius:6px;padding:10px 12px;width:100%;min-width:0}
+ol{margin:10px 0 0;padding:0;list-style:none;display:flex;flex-direction:column;gap:6px}
+li{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums}
+li:last-child{border-bottom:0}
+li b{color:var(--blue)}
+li span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#status{font-size:13px;color:var(--dim);margin-top:6px}
+.count{position:fixed;inset:0;display:none;align-items:center;justify-content:center;font-weight:700;font-size:min(45vw,360px);background:rgba(3,45,96,.88);pointer-events:none;color:#fff}
+.count.show{display:flex}
+</style>
+</head>
+<body>
+<header>
+  <h1>Clap o' meter</h1>
+  <p>Allow the microphone, start a round and clap as loud as you can.</p>
+</header>
+
+<main>
+  <div class="card timer" id="timer">
+    <div class="tnum" id="tnum">5.0</div>
+    <div class="tright">
+      <div class="label">Time left in round</div>
+      <div class="tmsg" id="tmsg">Ready when you are</div>
+      <div class="bar"><i id="tbar"></i></div>
+    </div>
+  </div>
+
+  <div class="stage">
+    <div class="card meter" aria-label="Live volume meter">
+      <div class="scale" id="scale"></div>
+      <div class="leds" id="leds"></div>
+    </div>
+    <div class="side">
+      <div class="card">
+        <div class="label">Live level</div>
+        <div class="big" id="live">0</div>
+        <div class="verdict" id="verdict">Waiting for sound</div>
+      </div>
+      <div class="card">
+        <div class="label">Round score</div>
+        <div class="big" id="score">–</div>
+        <div id="status">Mic off</div>
+      </div>
+      <div class="card">
+        <input id="team" placeholder="Team or name" maxlength="24" aria-label="Team or name">
+        <div class="row" style="margin-top:10px">
+          <button id="mic">Enable mic</button>
+          <button id="go" disabled>Start round</button>
+        </div>
+        <div class="row" style="margin-top:10px">
+          <button class="ghost" id="tap">Tap to simulate</button>
+          <button class="ghost" id="clear">Clear board</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="label">Leaderboard</div>
+    <ol id="board"><li><span>No rounds yet</span></li></ol>
+  </div>
+</main>
+<div class="count" id="count" aria-live="assertive"></div>
+
+<script>
+const SEG=30, ROUND_MS=5000;
+const $=id=>document.getElementById(id);
+const leds=$('leds'), scale=$('scale');
+for(let i=0;i<SEG;i++){const d=document.createElement('div');d.className='led';leds.appendChild(d)}
+[0,25,50,75,100].forEach(v=>{const s=document.createElement('span');s.textContent=v;scale.appendChild(s)});
+const ledEls=[...leds.children];
+
+let level=0, shown=0, peakHold=0, peakAt=0;
+let analyser=null, buf=null, ctx=null, round=null;
+const board=[];
+
+const verdicts=[[0,'Waiting for sound'],[10,'Polite tapping'],[25,'Gentle applause'],[45,'Warming up'],[65,'Proper clapping'],[80,'Roaring'],[92,'Raise the roof']];
+function verdict(v){let t=verdicts[0][1];for(const [m,s] of verdicts)if(v>=m)t=s;return t}
+
+async function enableMic(){
+  try{
+    const stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
+    ctx=new (window.AudioContext||window.webkitAudioContext)();
+    const src=ctx.createMediaStreamSource(stream);
+    analyser=ctx.createAnalyser();analyser.fftSize=1024;
+    src.connect(analyser);buf=new Float32Array(analyser.fftSize);
+    $('status').textContent='Mic on';$('go').disabled=false;$('mic').disabled=true;
+  }catch(e){
+    $('status').textContent='Mic unavailable. Open in Chrome or Edge, or use Tap to simulate.';
+    $('go').disabled=false;
+  }
+}
+function readLevel(){
+  if(!analyser)return 0;
+  analyser.getFloatTimeDomainData(buf);
+  let m=0;for(let i=0;i<buf.length;i++){const a=Math.abs(buf[i]);if(a>m)m=a}
+  const db=20*Math.log10(Math.max(m,1e-5));
+  return Math.max(0,Math.min(100,(db+55)/55*100));
+}
+function inject(v){ level=Math.max(level,v) }
+
+function setTimer(left){
+  $('tnum').textContent=(left/1000).toFixed(1);
+  $('tbar').style.transform='scaleX('+(left/ROUND_MS)+')';
+}
+function frame(now){
+  level=Math.max(readLevel(),level*0.9);
+  shown=level>shown?level:shown*0.94+level*0.06;
+  if(shown>=peakHold){peakHold=shown;peakAt=now}else if(now-peakAt>1200){peakHold=Math.max(shown,peakHold-1.5)}
+  const lit=Math.round(shown/100*SEG), pk=Math.min(SEG-1,Math.round(peakHold/100*SEG)-1);
+  ledEls.forEach((el,i)=>{
+    const on=i<lit, zone=i<SEG*.6?'g':i<SEG*.85?'a':'r';
+    el.className='led'+(on?' on '+zone:'')+(i===pk&&pk>=0&&i>=lit?' peak':'');
+  });
+  $('live').textContent=Math.round(shown);
+  $('verdict').textContent=verdict(shown);
+  if(round){
+    round.peak=Math.max(round.peak,shown);
+    const left=Math.max(0,ROUND_MS-(now-round.start));
+    setTimer(left);
+    if(left===0)finish();
+  }
+  requestAnimationFrame(frame);
+}
+function finish(){
+  const s=Math.round(round.peak);round=null;
+  $('timer').classList.remove('live');
+  $('tmsg').textContent='Time! Score: '+s;
+  $('score').textContent=s;$('status').textContent=analyser?'Mic on':'Simulated';$('go').disabled=false;
+  board.push({name:$('team').value.trim()||'Anonymous',score:s});
+  board.sort((a,b)=>b.score-a.score);renderBoard();
+}
+function renderBoard(){
+  const ol=$('board');ol.textContent='';
+  if(!board.length){const li=document.createElement('li');li.textContent='No rounds yet';ol.appendChild(li);return}
+  board.slice(0,10).forEach((r,i)=>{
+    const li=document.createElement('li'),a=document.createElement('span'),b=document.createElement('b');
+    a.textContent=(i+1)+'. '+r.name;b.textContent=r.score;li.append(a,b);ol.appendChild(li);
+  });
+}
+function start(){
+  $('go').disabled=true;peakHold=0;setTimer(ROUND_MS);
+  $('tmsg').textContent='Get ready…';
+  let n=3;const c=$('count');c.classList.add('show');c.textContent=n;
+  const t=setInterval(()=>{
+    n--;
+    if(n>0)c.textContent=n;
+    else{clearInterval(t);c.classList.remove('show');
+      $('timer').classList.add('live');$('tmsg').textContent='Clap now!';$('score').textContent='…';
+      round={start:performance.now(),peak:0}}
+  },800);
+}
+$('mic').onclick=enableMic;
+$('go').onclick=start;
+$('tap').onclick=()=>inject(40+Math.random()*60);
+$('clear').onclick=()=>{board.length=0;renderBoard();$('score').textContent='–'};
+addEventListener('keydown',e=>{if(e.code==='Space'&&e.target.tagName!=='INPUT'&&e.target.tagName!=='BUTTON'){e.preventDefault();inject(40+Math.random()*60)}});
+setTimer(ROUND_MS);
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
