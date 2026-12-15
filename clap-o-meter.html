@@ -94,6 +94,10 @@ li span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
       </div>
       <div class="card">
         <input id="team" placeholder="Team or name" maxlength="24" aria-label="Team or name">
+        <div style="margin-top:12px">
+          <label class="label" for="head">Headroom: <span id="headv">12</span> dB</label>
+          <input id="head" type="range" min="0" max="30" value="12" style="padding:0;margin-top:6px">
+        </div>
         <div class="row" style="margin-top:10px">
           <button id="mic">Enable mic</button>
           <button id="go" disabled>Start round</button>
@@ -146,7 +150,8 @@ function readLevel(){
   analyser.getFloatTimeDomainData(buf);
   let m=0;for(let i=0;i<buf.length;i++){const a=Math.abs(buf[i]);if(a>m)m=a}
   const db=20*Math.log10(Math.max(m,1e-5));
-  return Math.max(0,Math.min(100,(db+55)/55*100));
+  const head=+$('head').value; // extra dB of headroom above full scale
+  return Math.max(0,Math.min(100,(db+55)/(55+head)*100));
 }
 function inject(v){ level=Math.max(level,v) }
 
@@ -201,6 +206,7 @@ function start(){
       round={start:performance.now(),peak:0}}
   },800);
 }
+$('head').oninput=()=>{$('headv').textContent=$('head').value};
 $('mic').onclick=enableMic;
 $('go').onclick=start;
 $('tap').onclick=()=>inject(40+Math.random()*60);
