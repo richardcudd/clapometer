@@ -55,6 +55,8 @@ ol{margin:10px 0 0;padding:0;list-style:none;display:flex;flex-direction:column;
 li{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums}
 li:last-child{border-bottom:0}
 li b{color:var(--blue)}
+.boost{color:var(--red);font-size:.5em;margin-left:10px}
+li .boost{font-size:1em;margin-left:6px;font-weight:700}
 li span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #status{font-size:13px;color:var(--dim);margin-top:6px}
 .count{position:fixed;inset:0;display:none;align-items:center;justify-content:center;font-weight:700;font-size:min(45vw,360px);background:rgba(3,45,96,.88);pointer-events:none;color:#fff}
@@ -63,7 +65,7 @@ li span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 </head>
 <body>
 <header>
-  <div class="ver">v1.7 · Updated 15 Dec 2026, 12:30 GMT</div>
+  <div class="ver">v1.9 · Updated 15 Dec 2026, 12:43 GMT</div>
   <h1>Clap o' meter</h1>
   <p>Allow the microphone, start a round and clap as loud as you can.</p>
 </header>
@@ -91,20 +93,21 @@ li span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
       </div>
       <div class="card">
         <div class="label">Round score</div>
-        <div class="big" id="score">–</div>
+        <div class="big"><span id="score">–</span><span class="boost" id="boost"></span></div>
         <div id="status">Mic off</div>
       </div>
       <div class="card">
         <input id="team" placeholder="Team or name" maxlength="24" aria-label="Team or name">
         <div style="margin-top:12px">
-          <label class="label" for="head">Headroom: <span id="headv">56</span> dB</label>
-          <input id="head" type="range" min="0" max="100" value="56" style="padding:0;margin-top:6px">
+          <label class="label" for="head">Headroom: <span id="headv">112</span> dB</label>
+          <input id="head" type="range" min="0" max="200" value="112" style="padding:0;margin-top:6px">
         </div>
         <div class="row" style="margin-top:10px">
           <button id="mic">Enable mic</button>
           <button id="go" disabled>Start round</button>
         </div>
         <div class="row" style="margin-top:10px">
+          <button id="xmas" style="background:var(--red)">Christmas Boost +2</button>
           <button class="ghost" id="tap">Tap to simulate</button>
           <button class="ghost" id="clear">Clear board</button>
         </div>
@@ -128,7 +131,7 @@ for(let i=0;i<SEG;i++){const d=document.createElement('div');d.className='led';l
 const ledEls=[...leds.children];
 
 let level=0, shown=0, peakHold=0, peakAt=0;
-let analyser=null, buf=null, ctx=null, round=null;
+let analyser=null, buf=null, ctx=null, round=null, boost=0;
 const board=[];
 
 const verdicts=[[0,'Waiting for sound'],[10,'Polite tapping'],[25,'Gentle applause'],[45,'Warming up'],[65,'Proper clapping'],[80,'Roaring'],[92,'Raise the roof']];
@@ -181,11 +184,12 @@ function frame(now){
   requestAnimationFrame(frame);
 }
 function finish(){
-  const s=Math.round(round.peak);round=null;
+  const base=Math.round(round.peak), s=Math.min(100,base+boost), b=s-base;round=null;
   $('timer').classList.remove('live');
   $('tmsg').textContent='Time! Score: '+s;
-  $('score').textContent=s;$('status').textContent=analyser?'Mic on':'Simulated';$('go').disabled=false;
-  board.push({name:$('team').value.trim()||'Anonymous',score:s});
+  $('score').textContent=s;$('boost').textContent=b?'+'+b:'';
+  boost=0;$('status').textContent=analyser?'Mic on':'Simulated';$('go').disabled=false;
+  board.push({name:$('team').value.trim()||'Anonymous',score:s,boost:b});
   board.sort((a,b)=>b.score-a.score);renderBoard();
 }
 function renderBoard(){
@@ -193,7 +197,9 @@ function renderBoard(){
   if(!board.length){const li=document.createElement('li');li.textContent='No rounds yet';ol.appendChild(li);return}
   board.slice(0,10).forEach((r,i)=>{
     const li=document.createElement('li'),a=document.createElement('span'),b=document.createElement('b');
-    a.textContent=(i+1)+'. '+r.name;b.textContent=r.score;li.append(a,b);ol.appendChild(li);
+    a.textContent=(i+1)+'. '+r.name;b.textContent=r.score;
+    if(r.boost){const x=document.createElement('span');x.className='boost';x.textContent='+'+r.boost;b.appendChild(x)}
+    li.append(a,b);ol.appendChild(li);
   });
 }
 function start(){
@@ -209,6 +215,12 @@ function start(){
   },800);
 }
 $('head').oninput=()=>{$('headv').textContent=$('head').value};
+$('xmas').onclick=()=>{
+  boost+=2;
+  $('boost').textContent='+'+boost;
+  if(!round&&$('score').textContent!=='…'&&$('score').textContent==='–')$('score').textContent='0';
+  $('status').textContent='Christmas Boost +'+boost+' added to the next score';
+};
 $('mic').onclick=enableMic;
 $('go').onclick=start;
 $('tap').onclick=()=>inject(40+Math.random()*60);
