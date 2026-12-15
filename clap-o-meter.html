@@ -13,7 +13,8 @@
 *{box-sizing:border-box}
 html,body{margin:0}
 body{background:var(--bg);color:var(--fg);font-family:"Salesforce Sans","Helvetica Neue",Arial,sans-serif;min-height:100%}
-header{background:linear-gradient(135deg,var(--navy),var(--blue));color:#fff;padding:28px 16px 64px;text-align:center}
+.ver{position:absolute;top:10px;right:max(12px,env(safe-area-inset-right,0px));font-size:12px;opacity:.85;text-align:right}
+header{position:relative;background:linear-gradient(135deg,var(--navy),var(--blue));color:#fff;padding:28px 16px 64px;text-align:center}
 header h1{margin:0;font-size:clamp(30px,6vw,52px);font-weight:700;letter-spacing:-.01em}
 header p{margin:8px 0 0;opacity:.85;font-size:15px}
 main{max-width:940px;margin:-44px auto 40px;padding:0 16px;display:flex;flex-direction:column;gap:16px}
@@ -62,6 +63,7 @@ li span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 </head>
 <body>
 <header>
+  <div class="ver">v1.4 · Updated 15 Dec 2026, 08:53 GMT</div>
   <h1>Clap o' meter</h1>
   <p>Allow the microphone, start a round and clap as loud as you can.</p>
 </header>
